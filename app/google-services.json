@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "31095132617",
+    "project_id": "financetracker-d9860",
+    "storage_bucket": "financetracker-d9860.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:31095132617:android:04d7b3f4ebcf8415a95818",
+        "android_client_info": {
+          "package_name": "pl.miloszsialkowski.financetracker"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDB_PT-7DB7f8y4OEDDuh2qcHuYf26dUZI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

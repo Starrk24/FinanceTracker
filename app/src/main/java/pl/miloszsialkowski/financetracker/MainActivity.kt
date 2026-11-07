@@ -1,0 +1,61 @@
+package pl.miloszsialkowski.financetracker
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import pl.miloszsialkowski.financetracker.ui.auth.AuthScreen
+import pl.miloszsialkowski.financetracker.ui.auth.AuthViewModel
+import pl.miloszsialkowski.financetracker.ui.home.HomeScreen
+import pl.miloszsialkowski.financetracker.ui.theme.FinanceTrackerTheme
+import androidx.compose.runtime.*
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            FinanceTrackerTheme {
+                val authViewModel: AuthViewModel = viewModel()
+                val user by authViewModel.user.collectAsStateWithLifecycle()
+
+                Surface(modifier = Modifier.fillMaxSize()) {
+                    if (user == null) {
+                        AuthScreen(authViewModel)
+                    } else {
+                        HomeScreen(
+                            email = user?.email,
+                            onLogout = authViewModel::logout
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun Greeting(name: String, modifier: Modifier = Modifier) {
+    Text(
+        text = "Hello $name!",
+        modifier = modifier
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+fun GreetingPreview() {
+    FinanceTrackerTheme {
+        Greeting("Android")
+    }
+}
