@@ -19,6 +19,8 @@ import pl.miloszsialkowski.financetracker.ui.auth.AuthViewModel
 import pl.miloszsialkowski.financetracker.ui.home.HomeScreen
 import pl.miloszsialkowski.financetracker.ui.theme.FinanceTrackerTheme
 import androidx.compose.runtime.*
+import pl.miloszsialkowski.financetracker.ui.home.FinanceViewModel
+import pl.miloszsialkowski.financetracker.ui.navigation.AppNavHost
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -30,11 +32,13 @@ class MainActivity : ComponentActivity() {
                 val user by authViewModel.user.collectAsStateWithLifecycle()
 
                 Surface(modifier = Modifier.fillMaxSize()) {
-                    if (user == null) {
+                    val currentUser = user
+                    if (currentUser == null) {
                         AuthScreen(authViewModel)
                     } else {
-                        HomeScreen(
-                            email = user?.email,
+                        val financeViewModel: FinanceViewModel = viewModel(key = currentUser.uid)
+                        AppNavHost(
+                            viewModel = financeViewModel,
                             onLogout = authViewModel::logout
                         )
                     }

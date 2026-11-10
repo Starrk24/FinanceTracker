@@ -1,0 +1,96 @@
+package pl.miloszsialkowski.financetracker.ui.home
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import pl.miloszsialkowski.financetracker.domain.FinanceTransaction
+import pl.miloszsialkowski.financetracker.domain.TransactionType
+import pl.miloszsialkowski.financetracker.util.formatCents
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TransactionListScreen(
+    viewModel: FinanceViewModel,
+    onAddClick: () -> Unit,
+    onLogout: () -> Unit
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val categoryNames = remember(state.categories) { state.categories.associate { it.id to it.name } }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Moje finanse") },
+                actions = { TextButton(onClick = onLogout) { Text("Wyloguj") } }
+            )
+        },
+        floatingActionButton = {
+            FloatingActionButton(onClick = onAddClick) {
+                Text("+", style = MaterialTheme.typography.headlineSmall)
+            }
+        }
+    ) { padding ->
+        LazyColumn(
+            modifier = Modifier.padding(padding).fillMaxSize(),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            item { SummaryCard(state) }
+            if (state.transactions.isEmpty()) {
+                item { Text("Brak transakcji. Dodaj pierwszą przyciskiem +") }
+            }
+            items(state.transactions, key = { it.id }) { transaction ->
+                TransactionRow(
+                    transaction = transaction,
+                    categoryName = categoryNames[transaction.categoryId] ?: "Bez kategorii",
+                    onDelete = { viewModel.deleteTransaction(transaction.id) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SummaryCard(state: HomeUiState) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Text("Saldo", style = MaterialTheme.typography.labelMedium)
+            Text(formatCents(state.balanceCents), style = MaterialTheme.typography.headlineMedium)
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Przychody: ${formatCents(state.incomeCents)}")
+                Text("Wydatki: ${formatCents(state.expenseCents)}")
+            }
+        }
+    }
+}
+
+@Composable
+private fun TransactionRow(
+    transaction: FinanceTransaction,
+    categoryName: String,
+    onDelete: () -> Unit
+) {
+    val isIncome = transaction.type == TransactionType.INCOME
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(categoryName, style = MaterialTheme.typography.titleMedium)
+                val details = listOfNotNull(transaction.date.toString(), transaction.note.takeIf { it.isNotBlank() })
+                Text(details.joinToString(" · "), style = MaterialTheme.typography.bodySmall)
+            }
+            Text(
+                text = (if (isIncome) "+" else "−") + formatCents(transaction.amountCents),
+                color = if (isIncome) Color(0xFF2E7D32) else MaterialTheme.colorScheme.error
+            )
+            TextButton(onClick = onDelete) { Text("Usuń") }
+        }
+    }
+}
