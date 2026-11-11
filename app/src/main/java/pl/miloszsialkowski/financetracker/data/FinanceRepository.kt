@@ -8,6 +8,7 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
+import pl.miloszsialkowski.financetracker.domain.Budget
 import pl.miloszsialkowski.financetracker.domain.Category
 import pl.miloszsialkowski.financetracker.domain.FinanceTransaction
 
@@ -21,6 +22,8 @@ class FinanceRepository(
 
     private fun categoriesRef() = userDoc().collection("categories")
     private fun transactionsRef() = userDoc().collection("transactions")
+
+    private fun budgetsRef() = userDoc().collection("budgets")
 
     // ---------- Kategorie ----------
 
@@ -47,7 +50,8 @@ class FinanceRepository(
             throw IllegalStateException("Kategoria ma transakcje")
         }
 
-        categoriesRef().document(categoryId).delete().await()
+        categoriesRef().document(categoryId).delete()
+        budgetsRef().document(categoryId).delete()
     }
 
     suspend fun ensureDefaultCategories() {
@@ -78,6 +82,16 @@ class FinanceRepository(
 
     suspend fun deleteTransaction(transactionId: String) {
         transactionsRef().document(transactionId).delete().await()
+    }
+
+    fun observeBudgets(): Flow<List<Budget>> = observe(budgetsRef(), Budget::class.java)
+
+    fun setBudget(budget: Budget) {
+        budgetsRef().document(budget.categoryId).set(budget)
+    }
+
+    fun deleteBudget(categoryId: String) {
+        budgetsRef().document(categoryId).delete()
     }
 
 

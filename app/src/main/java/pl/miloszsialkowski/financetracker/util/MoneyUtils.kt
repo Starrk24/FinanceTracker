@@ -14,3 +14,5 @@ fun parseToCents(input: String): Long? {
 /** 1250 -> "12,50 zł" */
 fun formatCents(cents: Long): String =
     NumberFormat.getCurrencyInstance(Locale("pl", "PL")).format(BigDecimal.valueOf(cents, 2))
+/** 1250 -> "12.50" (do wstawienia w pole edycji) */
+fun centsToInput(cents: Long): String = BigDecimal.valueOf(cents, 2).toPlainString()

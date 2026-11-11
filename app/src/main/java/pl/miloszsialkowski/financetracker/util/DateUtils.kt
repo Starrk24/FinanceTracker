@@ -1,0 +1,17 @@
+package pl.miloszsialkowski.financetracker.util
+
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+private val formatter = DateTimeFormatter.ofPattern("dd.MM.yyyy")
+
+fun formatDate(date: LocalDate): String = date.format(formatter)
+
+fun formatMonth(month: YearMonth): String {
+    val name = month.month.getDisplayName(
+        java.time.format.TextStyle.FULL_STANDALONE, Locale("pl", "PL")
+    )
+    return "${name.replaceFirstChar { it.uppercase() }} ${month.year}"
+}

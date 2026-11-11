@@ -12,13 +12,18 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pl.miloszsialkowski.financetracker.domain.FinanceTransaction
 import pl.miloszsialkowski.financetracker.domain.TransactionType
+import pl.miloszsialkowski.financetracker.ui.navigation.AppBottomBar
+import pl.miloszsialkowski.financetracker.ui.navigation.Routes
 import pl.miloszsialkowski.financetracker.util.formatCents
+import pl.miloszsialkowski.financetracker.util.formatDate
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TransactionListScreen(
     viewModel: FinanceViewModel,
     onAddClick: () -> Unit,
+    onEditClick: (String) -> Unit,
+    onNavigate: (String) -> Unit,
     onLogout: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -35,7 +40,8 @@ fun TransactionListScreen(
             FloatingActionButton(onClick = onAddClick) {
                 Text("+", style = MaterialTheme.typography.headlineSmall)
             }
-        }
+        },
+        bottomBar = { AppBottomBar(Routes.LIST, onNavigate) },
     ) { padding ->
         LazyColumn(
             modifier = Modifier.padding(padding).fillMaxSize(),
@@ -50,6 +56,7 @@ fun TransactionListScreen(
                 TransactionRow(
                     transaction = transaction,
                     categoryName = categoryNames[transaction.categoryId] ?: "Bez kategorii",
+                    onClick = { onEditClick(transaction.id) },
                     onDelete = { viewModel.deleteTransaction(transaction.id) }
                 )
             }
@@ -76,14 +83,15 @@ private fun SummaryCard(state: HomeUiState) {
 private fun TransactionRow(
     transaction: FinanceTransaction,
     categoryName: String,
+    onClick: () -> Unit,
     onDelete: () -> Unit
 ) {
     val isIncome = transaction.type == TransactionType.INCOME
-    Card(modifier = Modifier.fillMaxWidth()) {
+    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(categoryName, style = MaterialTheme.typography.titleMedium)
-                val details = listOfNotNull(transaction.date.toString(), transaction.note.takeIf { it.isNotBlank() })
+                val details = listOfNotNull(formatDate(transaction.date), transaction.note.takeIf { it.isNotBlank() })
                 Text(details.joinToString(" · "), style = MaterialTheme.typography.bodySmall)
             }
             Text(

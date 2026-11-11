@@ -2,12 +2,22 @@ package pl.miloszsialkowski.financetracker.ui.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import pl.miloszsialkowski.financetracker.data.FinanceRepository
 import pl.miloszsialkowski.financetracker.domain.Category
 import pl.miloszsialkowski.financetracker.domain.FinanceTransaction
 import pl.miloszsialkowski.financetracker.domain.TransactionType
+import java.time.YearMonth
+import kotlinx.coroutines.flow.*
+import pl.miloszsialkowski.financetracker.domain.Budget
 
 data class HomeUiState(
     val transactions: List<FinanceTransaction> = emptyList(),
@@ -17,6 +27,22 @@ data class HomeUiState(
 ) {
     val balanceCents: Long get() = incomeCents - expenseCents
 }
+
+data class BudgetItem(
+    val category: Category,
+    val limitCents: Long?,     // null = brak ustawionego limitu
+    val spentCents: Long
+) {
+    val progress: Float
+        get() = if (limitCents == null || limitCents == 0L) 0f else spentCents.toFloat() / limitCents
+    val isExceeded: Boolean
+        get() = limitCents != null && spentCents > limitCents
+}
+
+data class BudgetUiState(
+    val month: YearMonth = YearMonth.now(),
+    val items: List<BudgetItem> = emptyList()
+)
 
 class FinanceViewModel(
     private val repository: FinanceRepository = FinanceRepository()
@@ -34,19 +60,71 @@ class FinanceViewModel(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
 
+    private val selectedMonth = MutableStateFlow(YearMonth.now())
+
+    val budgetState: StateFlow<BudgetUiState> = combine(
+        repository.observeTransactions(),
+        repository.observeCategories(),
+        repository.observeBudgets(),
+        selectedMonth
+    ) { transactions, categories, budgets, month ->
+        val from = month.atDay(1).toEpochDay()
+        val to = month.atEndOfMonth().toEpochDay()
+
+        val spentByCategory = transactions
+            .filter { it.type == TransactionType.EXPENSE && it.dateEpochDay in from..to }
+            .groupBy { it.categoryId }
+            .mapValues { (_, list) -> list.sumOf { it.amountCents } }
+
+        val limits = budgets.associate { it.categoryId to it.limitCents }
+
+        BudgetUiState(
+            month = month,
+            items = categories.map { c ->
+                BudgetItem(c, limits[c.id], spentByCategory[c.id] ?: 0L)
+            }
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BudgetUiState())
+
+    fun previousMonth() = selectedMonth.update { it.minusMonths(1) }
+    fun nextMonth() = selectedMonth.update { it.plusMonths(1) }
+
+    fun setBudget(categoryId: String, limitCents: Long) =
+        repository.setBudget(Budget(categoryId, limitCents))
+
+    fun removeBudget(categoryId: String) = repository.deleteBudget(categoryId)
+    private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    val messages: SharedFlow<String> = _messages.asSharedFlow()
+
     init {
         viewModelScope.launch { repository.ensureDefaultCategories() }
     }
 
-    fun addTransaction(amountCents: Long, type: TransactionType, categoryId: String, note: String) {
+    fun saveTransaction(transaction: FinanceTransaction) {
         viewModelScope.launch {
-            repository.addTransaction(
-                FinanceTransaction(amountCents = amountCents, type = type, categoryId = categoryId, note = note)
-            )
+            if (transaction.id.isBlank()) repository.addTransaction(transaction)
+            else repository.updateTransaction(transaction)
         }
     }
 
     fun deleteTransaction(id: String) {
         viewModelScope.launch { repository.deleteTransaction(id) }
+    }
+
+    fun saveCategory(category: Category) {
+        viewModelScope.launch {
+            if (category.id.isBlank()) repository.addCategory(category)
+            else repository.updateCategory(category)
+        }
+    }
+
+    fun deleteCategory(categoryId: String) {
+        viewModelScope.launch {
+            try {
+                repository.deleteCategory(categoryId)
+            } catch (e: IllegalStateException) {
+                _messages.emit("Nie można usunąć kategorii, która ma transakcje")
+            }
+        }
     }
 }

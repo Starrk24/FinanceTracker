@@ -11,24 +11,41 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import pl.miloszsialkowski.financetracker.domain.FinanceTransaction
 import pl.miloszsialkowski.financetracker.domain.TransactionType
+import pl.miloszsialkowski.financetracker.util.centsToInput
+import pl.miloszsialkowski.financetracker.util.formatDate
 import pl.miloszsialkowski.financetracker.util.parseToCents
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AddTransactionScreen(viewModel: FinanceViewModel, onBack: () -> Unit) {
+fun TransactionFormScreen(
+    viewModel: FinanceViewModel,
+    transactionId: String?,          // null = dodawanie, wartość = edycja
+    onBack: () -> Unit
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val existing = remember(transactionId) {
+        state.transactions.find { it.id == transactionId }
+    }
 
-    var type by rememberSaveable { mutableStateOf(TransactionType.EXPENSE) }
-    var amount by rememberSaveable { mutableStateOf("") }
-    var note by rememberSaveable { mutableStateOf("") }
-    var categoryId by rememberSaveable { mutableStateOf<String?>(null) }
+    var type by rememberSaveable { mutableStateOf(existing?.type ?: TransactionType.EXPENSE) }
+    var amount by rememberSaveable { mutableStateOf(existing?.let { centsToInput(it.amountCents) } ?: "") }
+    var note by rememberSaveable { mutableStateOf(existing?.note ?: "") }
+    var categoryId by rememberSaveable { mutableStateOf(existing?.categoryId) }
+    var dateEpochDay by rememberSaveable {
+        mutableLongStateOf(existing?.dateEpochDay ?: LocalDate.now().toEpochDay())
+    }
+    var showDatePicker by rememberSaveable { mutableStateOf(false) }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Nowa transakcja") },
+                title = { Text(if (existing != null) "Edytuj transakcję" else "Nowa transakcja") },
                 navigationIcon = { TextButton(onClick = onBack) { Text("Wstecz") } }
             )
         }
@@ -58,6 +75,13 @@ fun AddTransactionScreen(viewModel: FinanceViewModel, onBack: () -> Unit) {
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 modifier = Modifier.fillMaxWidth()
             )
+
+            OutlinedButton(
+                onClick = { showDatePicker = true },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Data: " + formatDate(LocalDate.ofEpochDay(dateEpochDay)))
+            }
 
             Text("Kategoria", style = MaterialTheme.typography.labelLarge)
             Row(
@@ -90,13 +114,44 @@ fun AddTransactionScreen(viewModel: FinanceViewModel, onBack: () -> Unit) {
                         cents == null -> error = "Podaj poprawną kwotę (maksymalnie 2 miejsca po przecinku)"
                         selectedCategory == null -> error = "Wybierz kategorię"
                         else -> {
-                            viewModel.addTransaction(cents, type, selectedCategory, note.trim())
+                            val toSave = (existing ?: FinanceTransaction()).copy(
+                                amountCents = cents,
+                                type = type,
+                                dateEpochDay = dateEpochDay,
+                                note = note.trim(),
+                                categoryId = selectedCategory
+                            )
+                            viewModel.saveTransaction(toSave)
                             onBack()
                         }
                     }
                 },
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Zapisz") }
+        }
+    }
+
+    if (showDatePicker) {
+        val pickerState = rememberDatePickerState(
+            initialSelectedDateMillis = LocalDate.ofEpochDay(dateEpochDay)
+                .atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        )
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    pickerState.selectedDateMillis?.let { millis ->
+                        dateEpochDay = Instant.ofEpochMilli(millis)
+                            .atZone(ZoneOffset.UTC).toLocalDate().toEpochDay()
+                    }
+                    showDatePicker = false
+                }) { Text("OK") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) { Text("Anuluj") }
+            }
+        ) {
+            DatePicker(state = pickerState)
         }
     }
 }
