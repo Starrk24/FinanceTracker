@@ -19,11 +19,24 @@ import java.time.YearMonth
 import kotlinx.coroutines.flow.*
 import pl.miloszsialkowski.financetracker.domain.Budget
 
+data class TransactionFilter(
+    val query: String = "",
+    val type: TransactionType? = null,
+    val categoryId: String? = null,
+    val fromEpochDay: Long? = null,
+    val toEpochDay: Long? = null
+) {
+    val isActive: Boolean
+        get() = query.isNotBlank() || type != null || categoryId != null ||
+                fromEpochDay != null || toEpochDay != null
+}
 data class HomeUiState(
     val transactions: List<FinanceTransaction> = emptyList(),
     val categories: List<Category> = emptyList(),
     val incomeCents: Long = 0,
-    val expenseCents: Long = 0
+    val expenseCents: Long = 0,
+    val filter: TransactionFilter = TransactionFilter(),
+    val totalCount: Int = 0
 ) {
     val balanceCents: Long get() = incomeCents - expenseCents
 }
@@ -48,18 +61,35 @@ class FinanceViewModel(
     private val repository: FinanceRepository = FinanceRepository()
 ) : ViewModel() {
 
+    private val filter = MutableStateFlow(TransactionFilter())
+
     val uiState: StateFlow<HomeUiState> = combine(
         repository.observeTransactions(),
-        repository.observeCategories()
-    ) { transactions, categories ->
+        repository.observeCategories(),
+        filter
+    ) { all, categories, f ->
+        val names = categories.associate { it.id to it.name }
+        val q = f.query.trim()
+
+        val filtered = all.filter { t ->
+            (f.type == null || t.type == f.type) &&
+                    (f.categoryId == null || t.categoryId == f.categoryId) &&
+                    (f.fromEpochDay == null || t.dateEpochDay >= f.fromEpochDay) &&
+                    (f.toEpochDay == null || t.dateEpochDay <= f.toEpochDay) &&
+                    (q.isEmpty() ||
+                            t.note.contains(q, ignoreCase = true) ||
+                            (names[t.categoryId] ?: "").contains(q, ignoreCase = true))
+        }
+
         HomeUiState(
-            transactions = transactions,
+            transactions = filtered,
             categories = categories,
-            incomeCents = transactions.filter { it.type == TransactionType.INCOME }.sumOf { it.amountCents },
-            expenseCents = transactions.filter { it.type == TransactionType.EXPENSE }.sumOf { it.amountCents }
+            incomeCents = filtered.filter { it.type == TransactionType.INCOME }.sumOf { it.amountCents },
+            expenseCents = filtered.filter { it.type == TransactionType.EXPENSE }.sumOf { it.amountCents },
+            filter = f,
+            totalCount = all.size
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
-
     private val selectedMonth = MutableStateFlow(YearMonth.now())
 
     val budgetState: StateFlow<BudgetUiState> = combine(
@@ -127,4 +157,10 @@ class FinanceViewModel(
             }
         }
     }
+    fun setQuery(query: String) = filter.update { it.copy(query = query) }
+    fun setTypeFilter(type: TransactionType?) = filter.update { it.copy(type = type) }
+    fun setCategoryFilter(categoryId: String?) = filter.update { it.copy(categoryId = categoryId) }
+    fun setDateRange(from: Long?, to: Long?) =
+        filter.update { it.copy(fromEpochDay = from, toEpochDay = to) }
+    fun clearFilters() { filter.value = TransactionFilter() }
 }

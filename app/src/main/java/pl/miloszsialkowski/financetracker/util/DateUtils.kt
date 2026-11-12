@@ -1,7 +1,9 @@
 package pl.miloszsialkowski.financetracker.util
 
+import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -15,3 +17,6 @@ fun formatMonth(month: YearMonth): String {
     )
     return "${name.replaceFirstChar { it.uppercase() }} ${month.year}"
 }
+
+fun millisToEpochDay(millis: Long): Long =
+    Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate().toEpochDay()

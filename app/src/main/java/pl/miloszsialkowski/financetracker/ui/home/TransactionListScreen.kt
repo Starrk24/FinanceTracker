@@ -49,8 +49,14 @@ fun TransactionListScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             item { SummaryCard(state) }
+            item { FilterPanel(state, viewModel) }
             if (state.transactions.isEmpty()) {
-                item { Text("Brak transakcji. Dodaj pierwszą przyciskiem +") }
+                item {
+                    Text(
+                        if (state.filter.isActive) "Brak wyników dla wybranych filtrów"
+                        else "Brak transakcji. Dodaj pierwszą przyciskiem +"
+                    )
+                }
             }
             items(state.transactions, key = { it.id }) { transaction ->
                 TransactionRow(
@@ -68,7 +74,10 @@ fun TransactionListScreen(
 private fun SummaryCard(state: HomeUiState) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
-            Text("Saldo", style = MaterialTheme.typography.labelMedium)
+            Text(
+                if (state.filter.isActive) "Saldo (wyniki filtrowania)" else "Saldo",
+                style = MaterialTheme.typography.labelMedium
+            )
             Text(formatCents(state.balanceCents), style = MaterialTheme.typography.headlineMedium)
             Spacer(Modifier.height(8.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
