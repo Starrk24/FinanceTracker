@@ -41,6 +41,20 @@ data class HomeUiState(
     val balanceCents: Long get() = incomeCents - expenseCents
 }
 
+data class CategorySlice(val name: String, val colorHex: String, val amountCents: Long)
+
+data class MonthTotal(val month: YearMonth, val incomeCents: Long, val expenseCents: Long)
+
+data class ReportUiState(
+    val month: YearMonth = YearMonth.now(),
+    val incomeCents: Long = 0,
+    val expenseCents: Long = 0,
+    val slices: List<CategorySlice> = emptyList(),
+    val trend: List<MonthTotal> = emptyList()
+) {
+    val balanceCents: Long get() = incomeCents - expenseCents
+}
+
 data class BudgetItem(
     val category: Category,
     val limitCents: Long?,     // null = brak ustawionego limitu
@@ -92,6 +106,48 @@ class FinanceViewModel(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
     private val selectedMonth = MutableStateFlow(YearMonth.now())
 
+    val reportState: StateFlow<ReportUiState> = combine(
+        repository.observeTransactions(),
+        repository.observeCategories(),
+        selectedMonth
+    ) { transactions, categories, month ->
+
+        fun inMonth(t: FinanceTransaction, m: YearMonth) =
+            t.dateEpochDay in m.atDay(1).toEpochDay()..m.atEndOfMonth().toEpochDay()
+
+        val monthTransactions = transactions.filter { inMonth(it, month) }
+        val byId = categories.associateBy { it.id }
+
+        val slices = monthTransactions
+            .filter { it.type == TransactionType.EXPENSE }
+            .groupBy { it.categoryId }
+            .map { (categoryId, list) ->
+                CategorySlice(
+                    name = byId[categoryId]?.name ?: "Bez kategorii",
+                    colorHex = byId[categoryId]?.colorHex ?: "#9E9E9E",
+                    amountCents = list.sumOf { it.amountCents }
+                )
+            }
+            .sortedByDescending { it.amountCents }
+
+        val trend = (5 downTo 0).map { back ->
+            val m = month.minusMonths(back.toLong())
+            val inThatMonth = transactions.filter { inMonth(it, m) }
+            MonthTotal(
+                month = m,
+                incomeCents = inThatMonth.filter { it.type == TransactionType.INCOME }.sumOf { it.amountCents },
+                expenseCents = inThatMonth.filter { it.type == TransactionType.EXPENSE }.sumOf { it.amountCents }
+            )
+        }
+
+        ReportUiState(
+            month = month,
+            incomeCents = monthTransactions.filter { it.type == TransactionType.INCOME }.sumOf { it.amountCents },
+            expenseCents = monthTransactions.filter { it.type == TransactionType.EXPENSE }.sumOf { it.amountCents },
+            slices = slices,
+            trend = trend
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ReportUiState())
     val budgetState: StateFlow<BudgetUiState> = combine(
         repository.observeTransactions(),
         repository.observeCategories(),
@@ -115,6 +171,7 @@ class FinanceViewModel(
             }
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BudgetUiState())
+
 
     fun previousMonth() = selectedMonth.update { it.minusMonths(1) }
     fun nextMonth() = selectedMonth.update { it.plusMonths(1) }

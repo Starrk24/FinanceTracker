@@ -27,7 +27,7 @@ private val palette = listOf(
     "#EF5350", "#66BB6A", "#78909C", "#26A69A"
 )
 
-private fun parseColor(hex: String) = Color(android.graphics.Color.parseColor(hex))
+fun parseColor(hex: String) = Color(android.graphics.Color.parseColor(hex))
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

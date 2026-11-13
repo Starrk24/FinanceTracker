@@ -20,3 +20,6 @@ fun formatMonth(month: YearMonth): String {
 
 fun millisToEpochDay(millis: Long): Long =
     Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate().toEpochDay()
+
+fun formatMonthShort(month: YearMonth): String =
+    month.month.getDisplayName(java.time.format.TextStyle.SHORT, Locale("pl", "PL"))

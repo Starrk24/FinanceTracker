@@ -9,6 +9,7 @@ import androidx.navigation.navArgument
 import pl.miloszsialkowski.financetracker.ui.home.BudgetsScreen
 import pl.miloszsialkowski.financetracker.ui.home.CategoriesScreen
 import pl.miloszsialkowski.financetracker.ui.home.FinanceViewModel
+import pl.miloszsialkowski.financetracker.ui.home.ReportsScreen
 import pl.miloszsialkowski.financetracker.ui.home.TransactionFormScreen
 import pl.miloszsialkowski.financetracker.ui.home.TransactionListScreen
 
@@ -18,6 +19,7 @@ object Routes {
     const val EDIT = "edit_transaction/{transactionId}"
     const val CATEGORIES = "categories"
     const val BUDGETS = "budgets"
+    const val REPORTS = "reports"
     fun edit(id: String) = "edit_transaction/$id"
 }
 
@@ -65,6 +67,10 @@ fun AppNavHost(viewModel: FinanceViewModel, onLogout: () -> Unit) {
         }
         composable(Routes.BUDGETS) {
             BudgetsScreen(viewModel = viewModel, onNavigate = navigateTopLevel)
+        }
+
+        composable(Routes.REPORTS) {
+            ReportsScreen(viewModel = viewModel, onNavigate = navigateTopLevel)
         }
     }
 }
