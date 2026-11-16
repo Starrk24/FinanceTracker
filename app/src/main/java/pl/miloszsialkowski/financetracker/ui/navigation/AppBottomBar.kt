@@ -32,5 +32,11 @@ fun AppBottomBar(selectedRoute: String, onNavigate: (String) -> Unit) {
             icon = {},
             label = { Text("Raporty") }
         )
+        NavigationBarItem(
+            selected = selectedRoute == Routes.SETTINGS,
+            onClick = { onNavigate(Routes.SETTINGS) },
+            icon = {},
+            label = { Text("Ustawienia") }
+        )
     }
 }

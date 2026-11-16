@@ -4,10 +4,12 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.CollectionReference
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.WriteBatch
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
+import pl.miloszsialkowski.financetracker.domain.BackupData
 import pl.miloszsialkowski.financetracker.domain.Budget
 import pl.miloszsialkowski.financetracker.domain.Category
 import pl.miloszsialkowski.financetracker.domain.FinanceTransaction
@@ -104,5 +106,24 @@ class FinanceRepository(
             trySend(snapshot?.toObjects(clazz) ?: emptyList())
         }
         awaitClose { registration.remove() }
+    }
+
+    suspend fun loadBackupData(): BackupData = BackupData(
+        categories = categoriesRef().get().await().toObjects(Category::class.java),
+        transactions = transactionsRef().get().await().toObjects(FinanceTransaction::class.java),
+        budgets = budgetsRef().get().await().toObjects(Budget::class.java)
+    )
+
+    suspend fun restoreBackup(data: BackupData) {
+        val operations = buildList<(WriteBatch) -> Unit> {
+            data.categories.forEach { c -> add { it.set(categoriesRef().document(c.id), c) } }
+            data.transactions.forEach { t -> add { it.set(transactionsRef().document(t.id), t) } }
+            data.budgets.forEach { b -> add { it.set(budgetsRef().document(b.categoryId), b) } }
+        }
+        operations.chunked(400).forEach { chunk ->
+            val batch = db.batch()
+            chunk.forEach { operation -> operation(batch) }
+            batch.commit().await()
+        }
     }
 }

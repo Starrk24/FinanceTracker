@@ -1,5 +1,7 @@
 package pl.miloszsialkowski.financetracker.ui.home
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -8,14 +10,20 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import pl.miloszsialkowski.financetracker.domain.FinanceTransaction
 import pl.miloszsialkowski.financetracker.domain.TransactionType
 import pl.miloszsialkowski.financetracker.ui.navigation.AppBottomBar
 import pl.miloszsialkowski.financetracker.ui.navigation.Routes
+import pl.miloszsialkowski.financetracker.util.CsvExporter
 import pl.miloszsialkowski.financetracker.util.formatCents
 import pl.miloszsialkowski.financetracker.util.formatDate
+import java.time.LocalDate
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -28,12 +36,36 @@ fun TransactionListScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val categoryNames = remember(state.categories) { state.categories.associate { it.id to it.name } }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri ->
+        if (uri != null) {
+            val csv = CsvExporter.build(state.transactions, categoryNames)
+            val count = state.transactions.size
+            scope.launch {
+                val ok = withContext(Dispatchers.IO) { CsvExporter.writeTo(context, uri, csv) }
+                snackbarHostState.showSnackbar(
+                    if (ok) "Wyeksportowano transakcji: $count" else "Nie udało się zapisać pliku"
+                )
+            }
+        }
+    }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("Moje finanse") },
-                actions = { TextButton(onClick = onLogout) { Text("Wyloguj") } }
+                actions = {
+                    TextButton(
+                        onClick = { exportLauncher.launch("transakcje_${LocalDate.now()}.csv") },
+                        enabled = state.transactions.isNotEmpty()
+                    ) { Text("CSV") }
+                    TextButton(onClick = onLogout) { Text("Wyloguj") }
+                }
             )
         },
         floatingActionButton = {
@@ -42,6 +74,7 @@ fun TransactionListScreen(
             }
         },
         bottomBar = { AppBottomBar(Routes.LIST, onNavigate) },
+        snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { padding ->
         LazyColumn(
             modifier = Modifier.padding(padding).fillMaxSize(),

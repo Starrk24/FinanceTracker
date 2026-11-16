@@ -39,6 +39,7 @@ class MainActivity : ComponentActivity() {
                         val financeViewModel: FinanceViewModel = viewModel(key = currentUser.uid)
                         AppNavHost(
                             viewModel = financeViewModel,
+                            userEmail = currentUser.email,
                             onLogout = authViewModel::logout
                         )
                     }

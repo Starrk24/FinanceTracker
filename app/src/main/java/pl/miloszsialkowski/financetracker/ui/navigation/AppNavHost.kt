@@ -1,6 +1,7 @@
 package pl.miloszsialkowski.financetracker.ui.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -12,6 +13,8 @@ import pl.miloszsialkowski.financetracker.ui.home.FinanceViewModel
 import pl.miloszsialkowski.financetracker.ui.home.ReportsScreen
 import pl.miloszsialkowski.financetracker.ui.home.TransactionFormScreen
 import pl.miloszsialkowski.financetracker.ui.home.TransactionListScreen
+import pl.miloszsialkowski.financetracker.ui.settings.SettingsScreen
+import pl.miloszsialkowski.financetracker.ui.settings.SettingsViewModel
 
 object Routes {
     const val LIST = "transactions"
@@ -20,12 +23,14 @@ object Routes {
     const val CATEGORIES = "categories"
     const val BUDGETS = "budgets"
     const val REPORTS = "reports"
+    const val SETTINGS = "settings"
     fun edit(id: String) = "edit_transaction/$id"
 }
 
 @Composable
-fun AppNavHost(viewModel: FinanceViewModel, onLogout: () -> Unit) {
+fun AppNavHost(viewModel: FinanceViewModel, userEmail: String?, onLogout: () -> Unit){
     val navController = rememberNavController()
+
 
     val navigateTopLevel: (String) -> Unit = { route ->
         navController.navigate(route) {
@@ -71,6 +76,16 @@ fun AppNavHost(viewModel: FinanceViewModel, onLogout: () -> Unit) {
 
         composable(Routes.REPORTS) {
             ReportsScreen(viewModel = viewModel, onNavigate = navigateTopLevel)
+        }
+
+        composable(Routes.SETTINGS) {
+            val settingsViewModel: SettingsViewModel = viewModel()
+            SettingsScreen(
+                email = userEmail,
+                viewModel = settingsViewModel,
+                onNavigate = navigateTopLevel,
+                onLogout = onLogout
+            )
         }
     }
 }
