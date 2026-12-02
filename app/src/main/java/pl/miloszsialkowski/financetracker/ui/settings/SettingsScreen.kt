@@ -2,9 +2,13 @@ package pl.miloszsialkowski.financetracker.ui.settings
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -12,6 +16,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import pl.miloszsialkowski.financetracker.data.AppTheme
+import pl.miloszsialkowski.financetracker.data.UserPreferencesRepository
 import pl.miloszsialkowski.financetracker.ui.navigation.AppBottomBar
 import pl.miloszsialkowski.financetracker.ui.navigation.Routes
 import pl.miloszsialkowski.financetracker.util.CsvExporter
@@ -30,7 +36,9 @@ fun SettingsScreen(
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val busy by viewModel.busy.collectAsStateWithLifecycle()
+    val userPreferences by viewModel.userPreferences.collectAsStateWithLifecycle()
     var pendingJson by remember { mutableStateOf<String?>(null) }
+    var currencyDropdownExpanded by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         viewModel.messages.collect { snackbarHostState.showSnackbar(it) }
@@ -76,9 +84,79 @@ fun SettingsScreen(
         bottomBar = { AppBottomBar(Routes.SETTINGS, onNavigate) }
     ) { padding ->
         Column(
-            modifier = Modifier.padding(padding).padding(16.dp).fillMaxSize(),
+            modifier = Modifier
+                .padding(padding)
+                .padding(horizontal = 16.dp)
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            Spacer(Modifier.height(4.dp))
+
+            // Card: App Theme
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Motyw aplikacji", style = MaterialTheme.typography.titleMedium)
+                    AppTheme.entries.forEach { theme ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { viewModel.setTheme(theme) }
+                                .padding(vertical = 4.dp)
+                        ) {
+                            RadioButton(
+                                selected = (userPreferences.theme == theme),
+                                onClick = { viewModel.setTheme(theme) }
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(theme.label, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+            }
+
+            // Card: Default Currency
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Domyślna waluta", style = MaterialTheme.typography.titleMedium)
+                    Text("Wybierz walutę używaną w aplikacji:", style = MaterialTheme.typography.bodySmall)
+
+                    ExposedDropdownMenuBox(
+                        expanded = currencyDropdownExpanded,
+                        onExpandedChange = { currencyDropdownExpanded = !currencyDropdownExpanded }
+                    ) {
+                        val currentLabel = UserPreferencesRepository.SUPPORTED_CURRENCIES
+                            .firstOrNull { it.first == userPreferences.currency }?.second ?: userPreferences.currency
+
+                        OutlinedTextField(
+                            value = currentLabel,
+                            onValueChange = {},
+                            readOnly = true,
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = currencyDropdownExpanded) },
+                            modifier = Modifier
+                                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true)
+                                .fillMaxWidth()
+                        )
+                        ExposedDropdownMenu(
+                            expanded = currencyDropdownExpanded,
+                            onDismissRequest = { currencyDropdownExpanded = false }
+                        ) {
+                            UserPreferencesRepository.SUPPORTED_CURRENCIES.forEach { (code, label) ->
+                                DropdownMenuItem(
+                                    text = { Text(label) },
+                                    onClick = {
+                                        viewModel.setCurrency(code)
+                                        currencyDropdownExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Card: Account
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Konto", style = MaterialTheme.typography.titleMedium)
@@ -87,6 +165,7 @@ fun SettingsScreen(
                 }
             }
 
+            // Card: Backup
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Kopia zapasowa", style = MaterialTheme.typography.titleMedium)
@@ -108,6 +187,8 @@ fun SettingsScreen(
                     ) { Text("Przywróć z kopii") }
                 }
             }
+
+            Spacer(Modifier.height(16.dp))
         }
     }
 

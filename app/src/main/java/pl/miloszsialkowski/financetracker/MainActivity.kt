@@ -5,8 +5,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,12 +20,28 @@ import androidx.compose.runtime.*
 import pl.miloszsialkowski.financetracker.ui.home.FinanceViewModel
 import pl.miloszsialkowski.financetracker.ui.navigation.AppNavHost
 
+import androidx.compose.foundation.isSystemInDarkTheme
+import pl.miloszsialkowski.financetracker.data.AppTheme
+import pl.miloszsialkowski.financetracker.data.UserPreferences
+import pl.miloszsialkowski.financetracker.data.UserPreferencesRepository
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            FinanceTrackerTheme {
+            val userPreferencesRepository = remember { UserPreferencesRepository(applicationContext) }
+            val userPreferences by userPreferencesRepository.userPreferencesFlow.collectAsStateWithLifecycle(
+                initialValue = UserPreferences()
+            )
+
+            val darkTheme = when (userPreferences.theme) {
+                AppTheme.SYSTEM -> isSystemInDarkTheme()
+                AppTheme.LIGHT -> false
+                AppTheme.DARK -> true
+            }
+
+            FinanceTrackerTheme(darkTheme = darkTheme) {
                 val authViewModel: AuthViewModel = viewModel()
                 val user by authViewModel.user.collectAsStateWithLifecycle()
 

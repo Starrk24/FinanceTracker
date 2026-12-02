@@ -7,16 +7,34 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.runtime.*
 
 @Composable
 fun AuthScreen(viewModel: AuthViewModel) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    AuthContent(
+        state = state,
+        onEmailChange = viewModel::onEmailChange,
+        onPasswordChange = viewModel::onPasswordChange,
+        onLogin = viewModel::login,
+        onRegister = viewModel::register
+    )
+}
+
+@Composable
+internal fun AuthContent(
+    state: AuthUiState,
+    onEmailChange: (String) -> Unit,
+    onPasswordChange: (String) -> Unit,
+    onLogin: () -> Unit,
+    onRegister: () -> Unit
+) {
     var isRegisterMode by rememberSaveable { mutableStateOf(false) }
     var passwordVisible by rememberSaveable { mutableStateOf(false) }
 
@@ -36,7 +54,7 @@ fun AuthScreen(viewModel: AuthViewModel) {
 
         OutlinedTextField(
             value = state.email,
-            onValueChange = viewModel::onEmailChange,
+            onValueChange = onEmailChange,
             label = { Text("E-mail") },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
@@ -46,7 +64,7 @@ fun AuthScreen(viewModel: AuthViewModel) {
 
         OutlinedTextField(
             value = state.password,
-            onValueChange = viewModel::onPasswordChange,
+            onValueChange = onPasswordChange,
             label = { Text("Hasło") },
             singleLine = true,
             visualTransformation =
@@ -68,9 +86,11 @@ fun AuthScreen(viewModel: AuthViewModel) {
         Spacer(Modifier.height(24.dp))
 
         Button(
-            onClick = { if (isRegisterMode) viewModel.register() else viewModel.login() },
+            onClick = { if (isRegisterMode) onRegister() else onLogin() },
             enabled = !state.isLoading,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("auth_submit_button")
         ) {
             if (state.isLoading) {
                 CircularProgressIndicator(
